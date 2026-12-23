@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدولة العمليات — أداة تدريب</title>
+<style>
+  :root{--bg:#f5f7f8;--card:#fff;--ink:#12292f;--muted:#5d7379;--line:#d8e2e5;--accent:#0b5c6b;}
+  *{box-sizing:border-box}
+  body{margin:0;padding:14px;overflow-x:hidden;max-width:100%;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Noto Naskh Arabic",Arial,sans-serif;font-size:16px;line-height:1.6}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  label{font-size:14px;color:var(--muted)}
+  select,input,button{font-family:inherit;font-size:16px}
+  select,input[type=number],input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);
+    border-radius:9px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row > div{flex:1 1 140px}
+  button{padding:11px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);
+    color:#fff;font-weight:600;cursor:pointer}
+  button.ghost{background:#fff;color:var(--accent)}
+  button.mini{padding:6px 10px;font-size:13px;font-weight:500}
+  button.danger{background:#fff;color:#9b1c1c;border-color:#e0b4b4}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+  th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:center}
+  th{background:#eef4f6;font-weight:600;font-size:13px}
+  td input{padding:6px;text-align:center;border-radius:7px;width:100%;min-width:0}
+  .scroll{overflow-x:auto}
+  .gantt{display:flex;gap:2px;margin:6px 0 2px;min-height:44px;align-items:stretch;overflow-x:auto}
+  .g{flex:1 1 0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;
+     border-radius:6px;font-size:13px;min-width:0;padding:4px 2px;overflow:hidden}
+  .g.idle{background:#c9d6da;color:#4a5c61}
+  .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:2px}
+  .avg{font-family:"Courier New",monospace;direction:ltr;text-align:left;background:#f0f6f7;
+       border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin-top:8px;font-size:14px;
+       word-break:break-word;overflow-wrap:anywhere}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .err{color:#9b1c1c;font-size:14px;margin-top:8px}
+  @media (max-width:420px){
+    body{padding:10px;font-size:15px}
+    th,td{padding:6px 4px;font-size:13px}
+    h1{font-size:18px}
+  }
+</style>
+</head>
+<body>
+
+<h1>جدولة العمليات — أداة تدريب</h1>
+<p class="sub">أداة تدريب على خوارزميات الجدولة في معمل نظم التشغيل. اكتب الجدول، اختار الخوارزمية، واضغط «شغّل».</p>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <label for="algo">الخوارزمية</label>
+      <select id="algo">
+        <option value="fcfs">FCFS</option>
+        <option value="sjf">SJF — non-preemptive</option>
+        <option value="srtf">SRTF — SJF preemptive</option>
+        <option value="priority">Priority — non-preemptive</option>
+        <option value="priority-pre">Priority — preemptive</option>
+        <option value="rr">Round Robin</option>
+      </select>
+    </div>
+    <div id="qbox" style="display:none">
+      <label for="quantum">Time Quantum</label>
+      <input id="quantum" type="number" min="1" step="1" value="5">
+    </div>
+  </div>
+  <div class="actions">
+    <button id="run">شغّل</button>
+    <button class="ghost" id="example">حمّل مثال من السلايد</button>
+    <button class="ghost" id="addRow">إضافة صف</button>
+    <button class="danger" id="clear">مسح الجدول</button>
+  </div>
+  <div class="hint" id="note">ملاحظة: في Priority الرقم الأصغر معناه أولوية أعلى.</div>
+</div>
+
+<div class="card">
+  <div class="scroll">
+    <table id="editor">
+      <thead>
+        <tr><th>Process</th><th>Arrival</th><th>Burst</th><th id="thPrio">Priority</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="out" style="display:none">
+  <h1 style="font-size:17px;margin-bottom:6px">الـ Gantt Chart</h1>
+  <div class="gantt" id="gantt"></div>
+  <div class="axis" id="axis"></div>
+  <div id="tableOut" class="scroll" style="margin-top:12px"></div>
+  <div class="avg" id="avgTat"></div>
+  <div class="avg" id="avgWt"></div>
+  <div class="avg" id="check"></div>
+  <div class="err" id="err"></div>
+</div>
+
+<script id="core">
+function byArrival(procs){
+  return procs.map(function(p,i){return {p:p,i:i};})
+    .sort(function(a,b){return a.p.arrival-b.p.arrival || a.i-b.i;})
+    .map(function(o){return o.p;});
+}
+function pickMin(list,key){
+  var best=null,bestVal=Infinity;
+  for(var i=0;i<list.length;i++){var v=key(list[i]); if(v<bestVal){bestVal=v;best=list[i];}}
+  return best;
+}
+function buildRows(procs,startMap,exitMap){
+  var rows=procs.map(function(p){
+    var exit=exitMap[p.name], tat=exit-p.arrival, wt=tat-p.burst;
+    return {name:p.name,arrival:p.arrival,burst:p.burst,priority:p.priority,
+            start:startMap[p.name],exit:exit,tat:tat,wt:wt};
+  });
+  rows.sort(function(a,b){return parseInt(a.name.slice(1),10)-parseInt(b.name.slice(1),10);});
+  var tats=rows.map(function(r){return r.tat;});
+  var wts=rows.map(function(r){return r.wt;});
+  var sumTat=tats.reduce(function(a,b){return a+b;},0);
+  var sumWt=wts.reduce(function(a,b){return a+b;},0);
+  return {rows:rows,tats:tats,wts:wts,sumTat:sumTat,sumWt:sumWt,
+          avgTat:sumTat/rows.length,avgWt:sumWt/rows.length};
+}
+function compress(order){
+  var segs=[];
+  for(var i=0;i<order.length;i++){
+    if(segs.length && segs[segs.length-1][0]===order[i]) segs[segs.length-1][2]=i+1;
+    else segs.push([order[i],i,i+1]);
+  }
+  return segs;
+}
+function fcfs(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],prevEnd=null;
+  for(var i=0;i<d.length;i++){
+    var p=d[i];
+    var start=(i===0)?p.arrival:Math.max(p.arrival,exitMap[d[i-1].name]);
+    if(prevEnd!==null && start>prevEnd) segments.push(["IDLE",prevEnd,start]);
+    var end=start+p.burst;
+    startMap[p.name]=start; exitMap[p.name]=end;
+    segments.push([p.name,start,end]); prevEnd=end;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function sjf(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],completed={},current=0,done=0,n=d.length;
+  while(done<n){
+    var ready=d.filter(function(p){return p.arrival<=current && !completed[p.name];});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.burst;});
+      var start=Math.max(current,cur.arrival),end=start+cur.burst;
+      startMap[cur.name]=start; exitMap[cur.name]=end;
+      segments.push([cur.name,start,end]);
+      current=end; completed[cur.name]=true; done++;
+    } else current+=1;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function srtf(procs){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var time=0,done=0,n=d.length,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    var ready=d.filter(function(p){return p.arrival<=time && rem[p.name]>0;});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return rem[p.name];});
+      if(!(cur.name in startMap)) startMap[cur.name]=time;
+      rem[cur.name]-=1; order.push(cur.name); time+=1;
+      if(rem[cur.name]===0){exitMap[cur.name]=time; done++;}
+    } else {order.push("IDLE"); time+=1;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function priorityNP(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],completed={},current=0,done=0,n=d.length;
+  while(done<n){
+    var ready=d.filter(function(p){return p.arrival<=current && !completed[p.name];});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.priority;});
+      var start=Math.max(current,cur.arrival),end=start+cur.burst;
+      startMap[cur.name]=start; exitMap[cur.name]=end;
+      segments.push([cur.name,start,end]);
+      current=end; completed[cur.name]=true; done++;
+    } else current+=1;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function priorityPRE(procs){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var time=0,done=0,n=d.length,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    var ready=d.filter(function(p){return p.arrival<=time && rem[p.name]>0;});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.priority;});
+      if(!(cur.name in startMap)) startMap[cur.name]=time;
+      rem[cur.name]-=1; order.push(cur.name); time+=1;
+      if(rem[cur.name]===0){exitMap[cur.name]=time; done++;}
+    } else {order.push("IDLE"); time+=1;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function rr(procs,quantum){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var n=d.length,time=d[0].arrival,queue=[d[0]],visited={};
+  visited[d[0].name]=true;
+  var done=0,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    if(!queue.length){
+      for(var i=0;i<n;i++){
+        if(!visited[d[i].name]){time=Math.max(time,d[i].arrival);queue.push(d[i]);visited[d[i].name]=true;break;}
+      }
+      continue;
+    }
+    var cur=queue.shift();
+    if(!(cur.name in startMap)) startMap[cur.name]=time;
+    var slice=Math.min(quantum,rem[cur.name]);
+    rem[cur.name]-=slice; time+=slice;
+    for(var j=0;j<n;j++){
+      if(!visited[d[j].name] && d[j].arrival<=time){queue.push(d[j]); visited[d[j].name]=true;}
+    }
+    for(var k=0;k<slice;k++) order.push(cur.name);
+    if(rem[cur.name]>0) queue.push(cur);
+    else {exitMap[cur.name]=time; done++;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function runAlgorithm(algo,procs,quantum){
+  if(algo==="fcfs") return fcfs(procs);
+  if(algo==="sjf") return sjf(procs);
+  if(algo==="srtf") return srtf(procs);
+  if(algo==="priority") return priorityNP(procs);
+  if(algo==="priority-pre") return priorityPRE(procs);
+  if(algo==="rr") return rr(procs,quantum);
+  throw new Error("unknown algorithm");
+}
+var EXAMPLES={
+  "fcfs":{label:"FCFS — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:9},{name:"P2",arrival:1,burst:3},
+    {name:"P3",arrival:1,burst:2},{name:"P4",arrival:1,burst:4},
+    {name:"P5",arrival:2,burst:3},{name:"P6",arrival:3,burst:2}]},
+  "sjf":{label:"SJF — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:1,burst:7},{name:"P2",arrival:3,burst:3},
+    {name:"P3",arrival:6,burst:2},{name:"P4",arrival:7,burst:10},
+    {name:"P5",arrival:9,burst:8}]},
+  "srtf":{label:"SRTF — مثال ٢",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:8},{name:"P2",arrival:1,burst:4},
+    {name:"P3",arrival:2,burst:2},{name:"P4",arrival:3,burst:1},
+    {name:"P5",arrival:4,burst:3},{name:"P6",arrival:5,burst:2}]},
+  "priority":{label:"Priority NP — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:3,priority:2},{name:"P2",arrival:2,burst:5,priority:6},
+    {name:"P3",arrival:1,burst:4,priority:3},{name:"P4",arrival:4,burst:2,priority:5},
+    {name:"P5",arrival:6,burst:9,priority:7},{name:"P6",arrival:5,burst:4,priority:4},
+    {name:"P7",arrival:7,burst:10,priority:10}]},
+  "priority-pre":{label:"Priority preemptive — مثال ٣",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:1,priority:2},{name:"P2",arrival:1,burst:7,priority:6},
+    {name:"P3",arrival:2,burst:3,priority:3},{name:"P4",arrival:3,burst:6,priority:5},
+    {name:"P5",arrival:4,burst:5,priority:4},{name:"P6",arrival:5,burst:15,priority:10},
+    {name:"P7",arrival:15,burst:8,priority:9}]},
+  "rr":{label:"Round Robin — مثال ١ (q = 5)",quantum:5,procs:[
+    {name:"P1",arrival:0,burst:12},{name:"P2",arrival:0,burst:8},
+    {name:"P3",arrival:0,burst:4},{name:"P4",arrival:0,burst:10},
+    {name:"P5",arrival:0,burst:5}]}
+};
+</script>
+
+<script>
+var algoSel=document.getElementById("algo");
+var qbox=document.getElementById("qbox");
+var quantum=document.getElementById("quantum");
+var tbody=document.querySelector("#editor tbody");
+var thPrio=document.getElementById("thPrio");
+var out=document.getElementById("out");
+function needsPriority(algo){return algo==="priority"||algo==="priority-pre";}
+function syncUI(){
+  var a=algoSel.value;
+  qbox.style.display=(a==="rr")?"":"none";
+  thPrio.style.visibility=needsPriority(a)?"visible":"hidden";
+  document.getElementById("note").textContent=needsPriority(a)
+    ? "ملاحظة: في Priority الرقم الأصغر معناه أولوية أعلى، والتعادل بيحله اللي وصل الأول."
+    : (a==="rr" ? "في Round Robin: العمليات اللي بتوصل خلال الشريحة بتدخل الطابور قبل العملية المقطوعة."
+                : "التعادل في الاختيار بيحله اللي وصل الأول (قاعدة FCFS).");
+  var ins=tbody.querySelectorAll("input[data-f=priority]");
+  for(var i=0;i<ins.length;i++) ins[i].disabled=!needsPriority(a);
+}
+function addRow(p){
+  p=p||{name:"",arrival:0,burst:0,priority:1};
+  var tr=document.createElement("tr");
+  tr.innerHTML=
+    '<td><input data-f="name" type="text" value="'+p.name+'" size="4"></td>'+
+    '<td><input data-f="arrival" type="number" min="0" step="1" value="'+p.arrival+'"></td>'+
+    '<td><input data-f="burst" type="number" min="1" step="1" value="'+p.burst+'"></td>'+
+    '<td><input data-f="priority" type="number" min="0" step="1" value="'+(p.priority===undefined?1:p.priority)+'"></td>'+
+    '<td><button class="mini danger" data-del="1">حذف</button></td>';
+  tbody.appendChild(tr);
+  tr.querySelector("[data-del]").onclick=function(){tr.parentNode.removeChild(tr);};
+  syncUI();
+}
+function readTable(){
+  var rows=tbody.querySelectorAll("tr"),procs=[];
+  for(var i=0;i<rows.length;i++){
+    var g=function(f){return rows[i].querySelector("input[data-f="+f+"]");};
+    var name=(g("name").value||("P"+(i+1))).trim();
+    var arrival=parseInt(g("arrival").value,10);
+    var burst=parseInt(g("burst").value,10);
+    var priority=parseInt(g("priority").value,10);
+    if(isNaN(arrival)||arrival<0) throw new Error("الـ arrival لازم يكون رقم صفر أو أكبر.");
+    if(isNaN(burst)||burst<1) throw new Error("الـ burst لازم يكون رقم أكبر من صفر.");
+    if(needsPriority(algoSel.value)&&(isNaN(priority)||priority<0)) throw new Error("الـ priority لازم يكون رقم.");
+    procs.push({name:name,arrival:arrival,burst:burst,priority:priority});
+  }
+  if(!procs.length) throw new Error("الجدول فاضي، ضيف صف الأول.");
+  return procs;
+}
+function paint(res){
+  var g=document.getElementById("gantt");
+  g.innerHTML="";
+  var total=res.segments[res.segments.length-1][2];
+  var palette=["#0b5c6b","#12707f","#1a8494","#3aa6b4","#5fbfcb","#2b6f7e","#0e4a56","#4f9aa8"];
+  for(var i=0;i<res.segments.length;i++){
+    var s=res.segments[i];
+    var div=document.createElement("div");
+    div.className="g"+(s[0]==="IDLE"?" idle":"");
+    div.style.flexGrow=(s[2]-s[1]);
+    if(s[0]!=="IDLE"){
+      var num=parseInt(String(s[0]).slice(1),10)||0;
+      div.style.background=palette[num%palette.length];
+    }
+    div.textContent=s[0];
+    div.title=s[0]+" "+s[1]+"-"+s[2];
+    g.appendChild(div);
+  }
+  document.getElementById("axis").innerHTML="<span>0</span><span>"+total+"</span>";
+  var html='<table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th>'+
+    (needsPriority(algoSel.value)?"<th>Priority</th>":"")+
+    '<th>Start</th><th>Exit</th><th>TAT</th><th>WT</th></tr></thead><tbody>';
+  res.rows.forEach(function(r){
+    html+="<tr><td>"+r.name+"</td><td>"+r.arrival+"</td><td>"+r.burst+"</td>"+
+      (needsPriority(algoSel.value)?"<td>"+r.priority+"</td>":"")+
+      "<td>"+r.start+"</td><td>"+r.exit+"</td><td>"+r.tat+"</td><td>"+r.wt+"</td></tr>";
+  });
+  html+="</tbody></table>";
+  document.getElementById("tableOut").innerHTML=html;
+  var n=res.rows.length;
+  document.getElementById("avgTat").textContent=
+    "Average TAT = ( "+res.tats.join(" + ")+" ) / "+n+" = "+res.sumTat+" / "+n+" = "+res.avgTat.toFixed(2);
+  document.getElementById("avgWt").textContent=
+    "Average WT  = ( "+res.wts.join(" + ")+" ) / "+n+" = "+res.sumWt+" / "+n+" = "+res.avgWt.toFixed(2);
+  document.getElementById("check").textContent=
+    "Check: sum TAT - sum WT = "+(res.sumTat-res.sumWt)+"  (لازم يساوي مجموع الـ bursts)";
+  document.getElementById("err").textContent="";
+  out.style.display="";
+}
+document.getElementById("run").onclick=function(){
+  try{
+    var procs=readTable();
+    var q=parseInt(quantum.value,10);
+    if(algoSel.value==="rr"&&(isNaN(q)||q<1)) throw new Error("الـ Time Quantum لازم يكون رقم أكبر من صفر.");
+    paint(runAlgorithm(algoSel.value,procs,q));
+  }catch(e){
+    out.style.display="";
+    document.getElementById("err").textContent=e.message;
+  }
+};
+document.getElementById("example").onclick=function(){
+  var ex=EXAMPLES[algoSel.value];
+  tbody.innerHTML="";
+  ex.procs.forEach(function(p){addRow(p);});
+  if(ex.quantum) quantum.value=ex.quantum;
+  syncUI();
+  document.getElementById("run").click();
+};
+document.getElementById("addRow").onclick=function(){addRow();};
+document.getElementById("clear").onclick=function(){
+  tbody.innerHTML="";
+  addRow({name:"P1",arrival:0,burst:1,priority:1});
+  out.style.display="none";
+};
+algoSel.onchange=syncUI;
+(function(){
+  EXAMPLES["fcfs"].procs.forEach(function(p){addRow(p);});
+  syncUI();
+})();
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدولة العمليات — أداة تدريب</title>
+<style>
+  :root{--bg:#f5f7f8;--card:#fff;--ink:#12292f;--muted:#5d7379;--line:#d8e2e5;--accent:#0b5c6b;}
+  *{box-sizing:border-box}
+  body{margin:0;padding:14px;overflow-x:hidden;max-width:100%;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Noto Naskh Arabic",Arial,sans-serif;font-size:16px;line-height:1.6}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  label{font-size:14px;color:var(--muted)}
+  select,input,button{font-family:inherit;font-size:16px}
+  select,input[type=number],input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);
+    border-radius:9px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row > div{flex:1 1 140px}
+  button{padding:11px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);
+    color:#fff;font-weight:600;cursor:pointer}
+  button.ghost{background:#fff;color:var(--accent)}
+  button.mini{padding:6px 10px;font-size:13px;font-weight:500}
+  button.danger{background:#fff;color:#9b1c1c;border-color:#e0b4b4}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+  th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:center}
+  th{background:#eef4f6;font-weight:600;font-size:13px}
+  td input{padding:6px;text-align:center;border-radius:7px;width:100%;min-width:0}
+  .scroll{overflow-x:auto}
+  .gantt{display:flex;gap:2px;margin:6px 0 2px;min-height:44px;align-items:stretch;overflow-x:auto}
+  .g{flex:1 1 0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;
+     border-radius:6px;font-size:13px;min-width:0;padding:4px 2px;overflow:hidden}
+  .g.idle{background:#c9d6da;color:#4a5c61}
+  .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:2px}
+  .avg{font-family:"Courier New",monospace;direction:ltr;text-align:left;background:#f0f6f7;
+       border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin-top:8px;font-size:14px;
+       word-break:break-word;overflow-wrap:anywhere}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .err{color:#9b1c1c;font-size:14px;margin-top:8px}
+  @media (max-width:420px){
+    body{padding:10px;font-size:15px}
+    th,td{padding:6px 4px;font-size:13px}
+    h1{font-size:18px}
+  }
+</style>
+</head>
+<body>
+
+<h1>جدولة العمليات — أداة تدريب</h1>
+<p class="sub">أداة تدريب على خوارزميات الجدولة في معمل نظم التشغيل. اكتب الجدول، اختار الخوارزمية، واضغط «شغّل».</p>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <label for="algo">الخوارزمية</label>
+      <select id="algo">
+        <option value="fcfs">FCFS</option>
+        <option value="sjf">SJF — non-preemptive</option>
+        <option value="srtf">SRTF — SJF preemptive</option>
+        <option value="priority">Priority — non-preemptive</option>
+        <option value="priority-pre">Priority — preemptive</option>
+        <option value="rr">Round Robin</option>
+      </select>
+    </div>
+    <div id="qbox" style="display:none">
+      <label for="quantum">Time Quantum</label>
+      <input id="quantum" type="number" min="1" step="1" value="5">
+    </div>
+  </div>
+  <div class="actions">
+    <button id="run">شغّل</button>
+    <button class="ghost" id="example">حمّل مثال من السلايد</button>
+    <button class="ghost" id="addRow">إضافة صف</button>
+    <button class="danger" id="clear">مسح الجدول</button>
+  </div>
+  <div class="hint" id="note">ملاحظة: في Priority الرقم الأصغر معناه أولوية أعلى.</div>
+</div>
+
+<div class="card">
+  <div class="scroll">
+    <table id="editor">
+      <thead>
+        <tr><th>Process</th><th>Arrival</th><th>Burst</th><th id="thPrio">Priority</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="out" style="display:none">
+  <h1 style="font-size:17px;margin-bottom:6px">الـ Gantt Chart</h1>
+  <div class="gantt" id="gantt"></div>
+  <div class="axis" id="axis"></div>
+  <div id="tableOut" class="scroll" style="margin-top:12px"></div>
+  <div class="avg" id="avgTat"></div>
+  <div class="avg" id="avgWt"></div>
+  <div class="avg" id="check"></div>
+  <div class="err" id="err"></div>
+</div>
+
+<script id="core">
+function byArrival(procs){
+  return procs.map(function(p,i){return {p:p,i:i};})
+    .sort(function(a,b){return a.p.arrival-b.p.arrival || a.i-b.i;})
+    .map(function(o){return o.p;});
+}
+function pickMin(list,key){
+  var best=null,bestVal=Infinity;
+  for(var i=0;i<list.length;i++){var v=key(list[i]); if(v<bestVal){bestVal=v;best=list[i];}}
+  return best;
+}
+function buildRows(procs,startMap,exitMap){
+  var rows=procs.map(function(p){
+    var exit=exitMap[p.name], tat=exit-p.arrival, wt=tat-p.burst;
+    return {name:p.name,arrival:p.arrival,burst:p.burst,priority:p.priority,
+            start:startMap[p.name],exit:exit,tat:tat,wt:wt};
+  });
+  rows.sort(function(a,b){return parseInt(a.name.slice(1),10)-parseInt(b.name.slice(1),10);});
+  var tats=rows.map(function(r){return r.tat;});
+  var wts=rows.map(function(r){return r.wt;});
+  var sumTat=tats.reduce(function(a,b){return a+b;},0);
+  var sumWt=wts.reduce(function(a,b){return a+b;},0);
+  return {rows:rows,tats:tats,wts:wts,sumTat:sumTat,sumWt:sumWt,
+          avgTat:sumTat/rows.length,avgWt:sumWt/rows.length};
+}
+function compress(order){
+  var segs=[];
+  for(var i=0;i<order.length;i++){
+    if(segs.length && segs[segs.length-1][0]===order[i]) segs[segs.length-1][2]=i+1;
+    else segs.push([order[i],i,i+1]);
+  }
+  return segs;
+}
+function fcfs(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],prevEnd=null;
+  for(var i=0;i<d.length;i++){
+    var p=d[i];
+    var start=(i===0)?p.arrival:Math.max(p.arrival,exitMap[d[i-1].name]);
+    if(prevEnd!==null && start>prevEnd) segments.push(["IDLE",prevEnd,start]);
+    var end=start+p.burst;
+    startMap[p.name]=start; exitMap[p.name]=end;
+    segments.push([p.name,start,end]); prevEnd=end;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function sjf(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],completed={},current=0,done=0,n=d.length;
+  while(done<n){
+    var ready=d.filter(function(p){return p.arrival<=current && !completed[p.name];});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.burst;});
+      var start=Math.max(current,cur.arrival),end=start+cur.burst;
+      startMap[cur.name]=start; exitMap[cur.name]=end;
+      segments.push([cur.name,start,end]);
+      current=end; completed[cur.name]=true; done++;
+    } else current+=1;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function srtf(procs){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var time=0,done=0,n=d.length,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    var ready=d.filter(function(p){return p.arrival<=time && rem[p.name]>0;});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return rem[p.name];});
+      if(!(cur.name in startMap)) startMap[cur.name]=time;
+      rem[cur.name]-=1; order.push(cur.name); time+=1;
+      if(rem[cur.name]===0){exitMap[cur.name]=time; done++;}
+    } else {order.push("IDLE"); time+=1;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function priorityNP(procs){
+  var d=byArrival(procs),startMap={},exitMap={},segments=[],completed={},current=0,done=0,n=d.length;
+  while(done<n){
+    var ready=d.filter(function(p){return p.arrival<=current && !completed[p.name];});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.priority;});
+      var start=Math.max(current,cur.arrival),end=start+cur.burst;
+      startMap[cur.name]=start; exitMap[cur.name]=end;
+      segments.push([cur.name,start,end]);
+      current=end; completed[cur.name]=true; done++;
+    } else current+=1;
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=segments; return res;
+}
+function priorityPRE(procs){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var time=0,done=0,n=d.length,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    var ready=d.filter(function(p){return p.arrival<=time && rem[p.name]>0;});
+    if(ready.length){
+      var cur=pickMin(ready,function(p){return p.priority;});
+      if(!(cur.name in startMap)) startMap[cur.name]=time;
+      rem[cur.name]-=1; order.push(cur.name); time+=1;
+      if(rem[cur.name]===0){exitMap[cur.name]=time; done++;}
+    } else {order.push("IDLE"); time+=1;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function rr(procs,quantum){
+  var d=byArrival(procs),rem={},startMap={},exitMap={},order=[];
+  d.forEach(function(p){rem[p.name]=p.burst;});
+  var n=d.length,time=d[0].arrival,queue=[d[0]],visited={};
+  visited[d[0].name]=true;
+  var done=0,guard=0;
+  while(done<n && guard<100000){
+    guard++;
+    if(!queue.length){
+      for(var i=0;i<n;i++){
+        if(!visited[d[i].name]){time=Math.max(time,d[i].arrival);queue.push(d[i]);visited[d[i].name]=true;break;}
+      }
+      continue;
+    }
+    var cur=queue.shift();
+    if(!(cur.name in startMap)) startMap[cur.name]=time;
+    var slice=Math.min(quantum,rem[cur.name]);
+    rem[cur.name]-=slice; time+=slice;
+    for(var j=0;j<n;j++){
+      if(!visited[d[j].name] && d[j].arrival<=time){queue.push(d[j]); visited[d[j].name]=true;}
+    }
+    for(var k=0;k<slice;k++) order.push(cur.name);
+    if(rem[cur.name]>0) queue.push(cur);
+    else {exitMap[cur.name]=time; done++;}
+  }
+  var res=buildRows(d,startMap,exitMap); res.segments=compress(order); return res;
+}
+function runAlgorithm(algo,procs,quantum){
+  if(algo==="fcfs") return fcfs(procs);
+  if(algo==="sjf") return sjf(procs);
+  if(algo==="srtf") return srtf(procs);
+  if(algo==="priority") return priorityNP(procs);
+  if(algo==="priority-pre") return priorityPRE(procs);
+  if(algo==="rr") return rr(procs,quantum);
+  throw new Error("unknown algorithm");
+}
+var EXAMPLES={
+  "fcfs":{label:"FCFS — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:9},{name:"P2",arrival:1,burst:3},
+    {name:"P3",arrival:1,burst:2},{name:"P4",arrival:1,burst:4},
+    {name:"P5",arrival:2,burst:3},{name:"P6",arrival:3,burst:2}]},
+  "sjf":{label:"SJF — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:1,burst:7},{name:"P2",arrival:3,burst:3},
+    {name:"P3",arrival:6,burst:2},{name:"P4",arrival:7,burst:10},
+    {name:"P5",arrival:9,burst:8}]},
+  "srtf":{label:"SRTF — مثال ٢",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:8},{name:"P2",arrival:1,burst:4},
+    {name:"P3",arrival:2,burst:2},{name:"P4",arrival:3,burst:1},
+    {name:"P5",arrival:4,burst:3},{name:"P6",arrival:5,burst:2}]},
+  "priority":{label:"Priority NP — مثال ١",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:3,priority:2},{name:"P2",arrival:2,burst:5,priority:6},
+    {name:"P3",arrival:1,burst:4,priority:3},{name:"P4",arrival:4,burst:2,priority:5},
+    {name:"P5",arrival:6,burst:9,priority:7},{name:"P6",arrival:5,burst:4,priority:4},
+    {name:"P7",arrival:7,burst:10,priority:10}]},
+  "priority-pre":{label:"Priority preemptive — مثال ٣",quantum:null,procs:[
+    {name:"P1",arrival:0,burst:1,priority:2},{name:"P2",arrival:1,burst:7,priority:6},
+    {name:"P3",arrival:2,burst:3,priority:3},{name:"P4",arrival:3,burst:6,priority:5},
+    {name:"P5",arrival:4,burst:5,priority:4},{name:"P6",arrival:5,burst:15,priority:10},
+    {name:"P7",arrival:15,burst:8,priority:9}]},
+  "rr":{label:"Round Robin — مثال ١ (q = 5)",quantum:5,procs:[
+    {name:"P1",arrival:0,burst:12},{name:"P2",arrival:0,burst:8},
+    {name:"P3",arrival:0,burst:4},{name:"P4",arrival:0,burst:10},
+    {name:"P5",arrival:0,burst:5}]}
+};
+</script>
+
+<script>
+var algoSel=document.getElementById("algo");
+var qbox=document.getElementById("qbox");
+var quantum=document.getElementById("quantum");
+var tbody=document.querySelector("#editor tbody");
+var thPrio=document.getElementById("thPrio");
+var out=document.getElementById("out");
+function needsPriority(algo){return algo==="priority"||algo==="priority-pre";}
+function syncUI(){
+  var a=algoSel.value;
+  qbox.style.display=(a==="rr")?"":"none";
+  thPrio.style.visibility=needsPriority(a)?"visible":"hidden";
+  document.getElementById("note").textContent=needsPriority(a)
+    ? "ملاحظة: في Priority الرقم الأصغر معناه أولوية أعلى، والتعادل بيحله اللي وصل الأول."
+    : (a==="rr" ? "في Round Robin: العمليات اللي بتوصل خلال الشريحة بتدخل الطابور قبل العملية المقطوعة."
+                : "التعادل في الاختيار بيحله اللي وصل الأول (قاعدة FCFS).");
+  var ins=tbody.querySelectorAll("input[data-f=priority]");
+  for(var i=0;i<ins.length;i++) ins[i].disabled=!needsPriority(a);
+}
+function addRow(p){
+  p=p||{name:"",arrival:0,burst:0,priority:1};
+  var tr=document.createElement("tr");
+  tr.innerHTML=
+    '<td><input data-f="name" type="text" value="'+p.name+'" size="4"></td>'+
+    '<td><input data-f="arrival" type="number" min="0" step="1" value="'+p.arrival+'"></td>'+
+    '<td><input data-f="burst" type="number" min="1" step="1" value="'+p.burst+'"></td>'+
+    '<td><input data-f="priority" type="number" min="0" step="1" value="'+(p.priority===undefined?1:p.priority)+'"></td>'+
+    '<td><button class="mini danger" data-del="1">حذف</button></td>';
+  tbody.appendChild(tr);
+  tr.querySelector("[data-del]").onclick=function(){tr.parentNode.removeChild(tr);};
+  syncUI();
+}
+function readTable(){
+  var rows=tbody.querySelectorAll("tr"),procs=[];
+  for(var i=0;i<rows.length;i++){
+    var g=function(f){return rows[i].querySelector("input[data-f="+f+"]");};
+    var name=(g("name").value||("P"+(i+1))).trim();
+    var arrival=parseInt(g("arrival").value,10);
+    var burst=parseInt(g("burst").value,10);
+    var priority=parseInt(g("priority").value,10);
+    if(isNaN(arrival)||arrival<0) throw new Error("الـ arrival لازم يكون رقم صفر أو أكبر.");
+    if(isNaN(burst)||burst<1) throw new Error("الـ burst لازم يكون رقم أكبر من صفر.");
+    if(needsPriority(algoSel.value)&&(isNaN(priority)||priority<0)) throw new Error("الـ priority لازم يكون رقم.");
+    procs.push({name:name,arrival:arrival,burst:burst,priority:priority});
+  }
+  if(!procs.length) throw new Error("الجدول فاضي، ضيف صف الأول.");
+  return procs;
+}
+function paint(res){
+  var g=document.getElementById("gantt");
+  g.innerHTML="";
+  var total=res.segments[res.segments.length-1][2];
+  var palette=["#0b5c6b","#12707f","#1a8494","#3aa6b4","#5fbfcb","#2b6f7e","#0e4a56","#4f9aa8"];
+  for(var i=0;i<res.segments.length;i++){
+    var s=res.segments[i];
+    var div=document.createElement("div");
+    div.className="g"+(s[0]==="IDLE"?" idle":"");
+    div.style.flexGrow=(s[2]-s[1]);
+    if(s[0]!=="IDLE"){
+      var num=parseInt(String(s[0]).slice(1),10)||0;
+      div.style.background=palette[num%palette.length];
+    }
+    div.textContent=s[0];
+    div.title=s[0]+" "+s[1]+"-"+s[2];
+    g.appendChild(div);
+  }
+  document.getElementById("axis").innerHTML="<span>0</span><span>"+total+"</span>";
+  var html='<table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th>'+
+    (needsPriority(algoSel.value)?"<th>Priority</th>":"")+
+    '<th>Start</th><th>Exit</th><th>TAT</th><th>WT</th></tr></thead><tbody>';
+  res.rows.forEach(function(r){
+    html+="<tr><td>"+r.name+"</td><td>"+r.arrival+"</td><td>"+r.burst+"</td>"+
+      (needsPriority(algoSel.value)?"<td>"+r.priority+"</td>":"")+
+      "<td>"+r.start+"</td><td>"+r.exit+"</td><td>"+r.tat+"</td><td>"+r.wt+"</td></tr>";
+  });
+  html+="</tbody></table>";
+  document.getElementById("tableOut").innerHTML=html;
+  var n=res.rows.length;
+  document.getElementById("avgTat").textContent=
+    "Average TAT = ( "+res.tats.join(" + ")+" ) / "+n+" = "+res.sumTat+" / "+n+" = "+res.avgTat.toFixed(2);
+  document.getElementById("avgWt").textContent=
+    "Average WT  = ( "+res.wts.join(" + ")+" ) / "+n+" = "+res.sumWt+" / "+n+" = "+res.avgWt.toFixed(2);
+  document.getElementById("check").textContent=
+    "Check: sum TAT - sum WT = "+(res.sumTat-res.sumWt)+"  (لازم يساوي مجموع الـ bursts)";
+  document.getElementById("err").textContent="";
+  out.style.display="";
+}
+document.getElementById("run").onclick=function(){
+  try{
+    var procs=readTable();
+    var q=parseInt(quantum.value,10);
+    if(algoSel.value==="rr"&&(isNaN(q)||q<1)) throw new Error("الـ Time Quantum لازم يكون رقم أكبر من صفر.");
+    paint(runAlgorithm(algoSel.value,procs,q));
+  }catch(e){
+    out.style.display="";
+    document.getElementById("err").textContent=e.message;
+  }
+};
+document.getElementById("example").onclick=function(){
+  var ex=EXAMPLES[algoSel.value];
+  tbody.innerHTML="";
+  ex.procs.forEach(function(p){addRow(p);});
+  if(ex.quantum) quantum.value=ex.quantum;
+  syncUI();
+  document.getElementById("run").click();
+};
+document.getElementById("addRow").onclick=function(){addRow();};
+document.getElementById("clear").onclick=function(){
+  tbody.innerHTML="";
+  addRow({name:"P1",arrival:0,burst:1,priority:1});
+  out.style.display="none";
+};
+algoSel.onchange=syncUI;
+(function(){
+  EXAMPLES["fcfs"].procs.forEach(function(p){addRow(p);});
+  syncUI();
+})();
+</script>
+</body>
+</html>
