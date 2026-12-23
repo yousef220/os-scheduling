@@ -29,6 +29,7 @@
   th{background:#eef4f6;font-weight:600;font-size:13px}
   td input{padding:6px;text-align:center;border-radius:7px;width:100%;min-width:0}
   .scroll{overflow-x:auto}
+  table.no-prio .colPrio{display:none}
   .gantt{display:flex;gap:2px;margin:6px 0 2px;min-height:44px;align-items:stretch;overflow-x:auto}
   .g{flex:1 1 0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;
      border-radius:6px;font-size:13px;min-width:0;padding:4px 2px;overflow:hidden}
@@ -82,7 +83,7 @@
   <div class="scroll">
     <table id="editor">
       <thead>
-        <tr><th>Process</th><th>Arrival</th><th>Burst</th><th id="thPrio">Priority</th><th></th></tr>
+        <tr><th>Process</th><th>Arrival</th><th>Burst</th><th id="thPrio" class="colPrio">Priority</th><th></th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -289,6 +290,7 @@ function syncUI(){
                 : "التعادل في الاختيار بيحله اللي وصل الأول (قاعدة FCFS).");
   var ins=tbody.querySelectorAll("input[data-f=priority]");
   for(var i=0;i<ins.length;i++) ins[i].disabled=!needsPriority(a);
+  document.getElementById("editor").classList.toggle("no-prio", !needsPriority(a));
 }
 function addRow(p){
   p=p||{name:"",arrival:0,burst:0,priority:1};
@@ -297,7 +299,7 @@ function addRow(p){
     '<td><input data-f="name" type="text" value="'+p.name+'" size="4"></td>'+
     '<td><input data-f="arrival" type="number" min="0" step="1" value="'+p.arrival+'"></td>'+
     '<td><input data-f="burst" type="number" min="1" step="1" value="'+p.burst+'"></td>'+
-    '<td><input data-f="priority" type="number" min="0" step="1" value="'+(p.priority===undefined?1:p.priority)+'"></td>'+
+    '<td class="colPrio"><input data-f="priority" type="number" min="0" step="1" value="'+(p.priority===undefined?1:p.priority)+'"></td>'+
     '<td><button class="mini danger" data-del="1">حذف</button></td>';
   tbody.appendChild(tr);
   tr.querySelector("[data-del]").onclick=function(){tr.parentNode.removeChild(tr);};
