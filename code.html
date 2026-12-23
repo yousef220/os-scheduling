@@ -1,66 +1,31 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>أكواد جدولة العمليات</title>
+<title>Scheduling Algorithms</title>
 <style>
-  :root{--bg:#f5f7f8;--card:#fff;--ink:#12292f;--muted:#5d7379;--line:#d8e2e5;--accent:#0b5c6b;}
+  :root{--bg:#f5f7f8;--card:#fff;--ink:#12292f;--line:#d8e2e5;--accent:#0b5c6b;}
   *{box-sizing:border-box}
   body{margin:0;padding:14px;background:var(--bg);color:var(--ink);
-    font-family:"Segoe UI","Tahoma","Noto Naskh Arabic",Arial,sans-serif;font-size:16px;line-height:1.6;
-    overflow-x:hidden;max-width:100%}
-  h1{font-size:20px;margin:0 0 4px}
-  .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+    font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:16px;line-height:1.6;overflow-x:hidden;max-width:100%}
+  h1{font-size:20px;margin:0 0 14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;max-width:100%}
-  .card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .card h2 .t{font-weight:700}
-  .card h2 .ar{color:var(--muted);font-weight:600;font-size:15px}
-  .desc{font-size:13px;color:var(--muted);margin:0 0 10px}
-  .num{display:inline-block;background:#eef4f6;border:1px solid var(--line);border-radius:8px;
-       padding:1px 8px;font-size:13px;color:var(--muted);margin-inline-end:8px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+  h2{font-size:17px;margin:0}
   button{padding:8px 12px;border-radius:9px;border:1px solid var(--accent);background:var(--accent);
     color:#fff;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px}
-  button.ghost{background:#fff;color:var(--accent)}
   pre{margin:0;padding:12px;background:#0f2a30;color:#e6f2f4;border-radius:10px;
-      overflow-x:auto;overflow-y:visible;max-width:100%;direction:ltr;text-align:left;
+      overflow-x:auto;max-width:100%;direction:ltr;text-align:left;
       font-family:"Consolas","Courier New",monospace;font-size:13px;line-height:1.5;
       -webkit-overflow-scrolling:touch}
   code{font-family:inherit;white-space:pre;tab-size:4}
-  .index{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
-  .index h2{font-size:16px;margin:0 0 8px}
-  .index ol{margin:0;padding-inline-start:22px}
-  .index li{margin:4px 0}
-  .index a{color:var(--accent);text-decoration:none}
-  .index a span{color:var(--muted);font-size:13px}
-  .hint{font-size:13px;color:var(--muted);margin-top:10px}
-  @media (max-width:420px){
-    body{padding:10px;font-size:15px}
-    h1{font-size:18px}
-    .card h2{font-size:15px}
-    .card h2 .ar{font-size:14px}
-    pre{font-size:12px}
-  }
+  @media (max-width:420px){body{padding:10px}h1{font-size:18px}h2{font-size:15px}pre{font-size:12px}}
 </style>
 </head>
 <body>
-
-<h1>أكواد جدولة العمليات</h1>
-<p class="sub">كود الخوارزميات الست بلغة بايثون، كل خوارزمية في قسم لوحدها. اضغط «نسخ» عشان تنقل الكود زي ما هو.</p>
-
-<div class="index">
-  <h2>المحتويات</h2>
-  <ol>
-    <li><a href="#a1">FCFS <span>— أولوية الوصول</span></a></li>
-    <li><a href="#a2">SJF (non-preemptive) <span>— أقصر شغل الأول، بدون قطع</span></a></li>
-    <li><a href="#a3">SRTF <span>— أقصر وقت متبقٍ (SJF preemptive)</span></a></li>
-    <li><a href="#a4">Priority (non-preemptive) <span>— الأولوية، بدون قطع</span></a></li>
-    <li><a href="#a5">Priority (preemptive) <span>— الأولوية، مع القطع</span></a></li>
-    <li><a href="#a6">Round Robin <span>— التقسيم الزمني</span></a></li>
-  </ol>
-</div>
-
-<div class="card" id="a1"><h2><span class="t"><span class="num">1</span>FCFS <span class="ar">— أولوية الوصول</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">غير preemptive: اللي وصل الأول ياخد الـ CPU ويكمّل لآخره، ولو عمليتين ليهم نفس الـ arrival الترتيب بيكسر التعادل.</p><pre><code>def fcfs(inp):
+<h1>Scheduling Algorithms</h1>
+<div class="card"><div class="head"><h2>FCFS</h2><button class="copy" type="button">Copy</button></div><pre><code>def fcfs(inp):
     print(&quot;FIRST COME FIRST SERVE SCHEDULING&quot;)
     n = inp.integer(&quot;Enter number of processes : &quot;)
     d = dict()
@@ -100,7 +65,7 @@
     print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
     print_gantt([(d[i][0], ST[i], ET[i]) for i in range(n)])
     print_averages(TAT, WT)</code></pre></div>
-<div class="card" id="a2"><h2><span class="t"><span class="num">2</span>SJF (non-preemptive) <span class="ar">— أقصر شغل الأول، بدون قطع</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">غير preemptive: من العمليات اللي وصلت ولسه ما خلصتش بياخد الأقصر burst، والتعادل بيكسبه اللي وصل الأول.</p><pre><code>def sjf_non_preemptive(inp):
+<div class="card"><div class="head"><h2>SJF (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def sjf_non_preemptive(inp):
     print(&quot;SHORTEST JOB FIRST (SJF) - NON-PREEMPTIVE SCHEDULING&quot;)
     n = inp.integer(&quot;Enter number of processes: &quot;)
     processes = []
@@ -152,7 +117,7 @@
     print_gantt([(name, execution_log[name][&quot;start&quot;], execution_log[name][&quot;exit&quot;]) for name in sorted(execution_log.keys(), key=lambda x: int(x[1:]))])
     print_averages([execution_log[k][&quot;TAT&quot;] for k in sorted(execution_log, key=lambda x: int(x[1:]))],
                    [execution_log[k][&quot;WT&quot;] for k in sorted(execution_log, key=lambda x: int(x[1:]))])</code></pre></div>
-<div class="card" id="a3"><h2><span class="t"><span class="num">3</span>SRTF <span class="ar">— أقصر وقت متبقٍ (SJF preemptive)</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">preemptive: في كل وحدة وقت بيختار الأقل remaining بين اللي وصلوا، فأي عملية جديدة توصل وremaining بتاعها أقل بتقطع الشغالة، والتعادل بيكسبه اللي وصل الأول.</p><pre><code>def srtf(inp):
+<div class="card"><div class="head"><h2>SRTF</h2><button class="copy" type="button">Copy</button></div><pre><code>def srtf(inp):
     print(&quot;SHORTEST REMAINING TIME FIRST (SJF Preemptive) SCHEDULING&quot;)
     n = inp.integer(&quot;Enter number of processes: &quot;)
     process_data = []
@@ -211,7 +176,7 @@
     print_gantt(segments_from_order(execution_order))
     ordered = sorted(process_data, key=lambda x: int(x[0][1:]))
     print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
-<div class="card" id="a4"><h2><span class="t"><span class="num">4</span>Priority (non-preemptive) <span class="ar">— الأولوية، بدون قطع</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">غير preemptive: بياخد أعلى أولوية، والرقم الأصغر معناه أولوية أعلى، والتعادل بيكسبه اللي وصل الأول.</p><pre><code>def priority_non_preemptive(inp):
+<div class="card"><div class="head"><h2>Priority (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def priority_non_preemptive(inp):
     print(&quot;PRIORITY SCHEDULING (NON-PREEMPTIVE)&quot;)
     n = inp.integer(&quot;Enter number of processes: &quot;)
     processes = []
@@ -263,7 +228,7 @@
     print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Priority&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
     print_gantt([(name, execution_log[name][&quot;start&quot;], execution_log[name][&quot;exit&quot;]) for name in ordered])
     print_averages([execution_log[k][&quot;TAT&quot;] for k in ordered], [execution_log[k][&quot;WT&quot;] for k in ordered])</code></pre></div>
-<div class="card" id="a5"><h2><span class="t"><span class="num">5</span>Priority (preemptive) <span class="ar">— الأولوية، مع القطع</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">preemptive: في كل وحدة وقت بيختار أصغر رقم أولوية بين اللي وصلوا، فأي عملية جديدة بأولوية أعلى بتقطع الشغالة على طول، والتعادل بيكسبه اللي وصل الأول.</p><pre><code>def priority_preemptive(inp):
+<div class="card"><div class="head"><h2>Priority (preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def priority_preemptive(inp):
     print(&quot;PRIORITY SCHEDULING (PREEMPTIVE)&quot;)
     n = inp.integer(&quot;Enter number of processes: &quot;)
     process_data = []
@@ -322,7 +287,7 @@
     print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Priority&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
     print_gantt(segments_from_order(execution_order))
     print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
-<div class="card" id="a6"><h2><span class="t"><span class="num">6</span>Round Robin <span class="ar">— التقسيم الزمني</span></span><button class="ghost copy" type="button">نسخ</button></h2><p class="desc">preemptive بالـ time quantum: الطابور FIFO، وكل عملية بتاخد الأقل بين الـ quantum والـ remaining، والعمليات اللي بتوصل خلال الشريحة بتدخل الطابور قبل ما العملية المقطوعة ترجع آخر الطابور.</p><pre><code>def round_robin(inp):
+<div class="card"><div class="head"><h2>Round Robin</h2><button class="copy" type="button">Copy</button></div><pre><code>def round_robin(inp):
     print(&quot;ROUND ROBIN SCHEDULING&quot;)
     n = inp.integer(&quot;Enter number of processes: &quot;)
     quantum = inp.integer(&quot;Enter time quantum: &quot;)
@@ -400,13 +365,11 @@
     print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
     print_gantt(segments_from_order(execution_order))
     print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
-<p class="hint">الكود ده بايثون 3 عادي، بيشتغل من غير أي مكتبات خارجية. كل خوارزمية بتطبع جدول النتائج والمتوسطين.</p>
-
 <script>
 document.querySelectorAll(".copy").forEach(function(btn){
   btn.addEventListener("click", function(){
     var text = btn.closest(".card").querySelector("code").textContent;
-    var done = function(){ btn.textContent = "تم النسخ"; setTimeout(function(){ btn.textContent = "نسخ"; }, 1500); };
+    var done = function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1500); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
     } else { fallback(text, done); }
