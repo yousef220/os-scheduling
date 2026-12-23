@@ -25,223 +25,240 @@
 </head>
 <body>
 <h1>Scheduling Algorithms</h1>
-<div class="card"><div class="head"><h2>FCFS</h2><button class="copy" type="button">Copy</button></div><pre><code>def fcfs(inp):
-    print(&quot;FIRST COME FIRST SERVE SCHEDULING&quot;)
-    n = inp.integer(&quot;Enter number of processes : &quot;)
+<div class="card"><div class="head"><h2>FCFS</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def fcfs(inp):
+    print(&#x27;FIRST COME FIRST SERVE SCHEDULING&#x27;)
+    n = inp.integer(&#x27;Enter number of processes : &#x27;)
     d = dict()
     for i in range(n):
-        key = &quot;P&quot; + str(i + 1)
-        a = inp.integer(&quot;Enter arrival time of process &quot; + str(i + 1) + &quot;: &quot;)
-        b = inp.integer(&quot;Enter burst time of process &quot; + str(i + 1) + &quot;: &quot;)
+        key = &#x27;P&#x27; + str(i + 1)
+        a = inp.integer(&#x27;Enter arrival time of process &#x27; + str(i + 1) + &#x27;: &#x27;)
+        b = inp.integer(&#x27;Enter burst time of process &#x27; + str(i + 1) + &#x27;: &#x27;)
         d[key] = [a, b]
-
-    # الترتيب بالـ arrival time، وده اللي بيخليها first come first serve
     d = sorted(d.items(), key=lambda item: item[1][0])
-
-    ET = []      # Exit Time
-    ST = []      # Start Time (بنحسبها عشان تطلع في الجدول)
+    ET = []
+    ST = []
     for i in range(len(d)):
         if i == 0:
             ET.append(d[i][1][0] + d[i][1][1])
+        elif d[i][1][0] &gt; ET[i - 1]:
+            ET.append(d[i][1][0] + d[i][1][1])
         else:
-            if d[i][1][0] &gt; ET[i - 1]:
-                # الـ CPU كان idle
-                ET.append(d[i][1][0] + d[i][1][1])
-            else:
-                ET.append(ET[i - 1] + d[i][1][1])
+            ET.append(ET[i - 1] + d[i][1][1])
         ST.append(ET[i] - d[i][1][1])
-
-    TAT = []     # Turn Around Time
+    TAT = []
     for i in range(len(d)):
         TAT.append(ET[i] - d[i][1][0])
-
-    WT = []      # Waiting Time
+    WT = []
     for i in range(len(d)):
         WT.append(TAT[i] - d[i][1][1])
-
     rows = []
     for i in range(n):
         rows.append([d[i][0], d[i][1][0], d[i][1][1], ST[i], ET[i], TAT[i], WT[i]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
     print_gantt([(d[i][0], ST[i], ET[i]) for i in range(n)])
-    print_averages(TAT, WT)</code></pre></div>
-<div class="card"><div class="head"><h2>SJF (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def sjf_non_preemptive(inp):
-    print(&quot;SHORTEST JOB FIRST (SJF) - NON-PREEMPTIVE SCHEDULING&quot;)
-    n = inp.integer(&quot;Enter number of processes: &quot;)
-    processes = []
+    print_averages(TAT, WT)
 
+EXAMPLE_TOKENS = [6, 0, 9, 1, 3, 1, 2, 1, 4, 2, 3, 3, 2]
+
+fcfs(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
+<div class="card"><div class="head"><h2>SJF (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def sjf_non_preemptive(inp):
+    print(&#x27;SHORTEST JOB FIRST (SJF) - NON-PREEMPTIVE SCHEDULING&#x27;)
+    n = inp.integer(&#x27;Enter number of processes: &#x27;)
+    processes = []
     for i in range(n):
-        name = &quot;P&quot; + str(i + 1)
-        arrival = inp.integer(&quot;Enter arrival time of %s: &quot; % name)
-        burst = inp.integer(&quot;Enter burst time of %s: &quot; % name)
+        name = &#x27;P&#x27; + str(i + 1)
+        arrival = inp.integer(&#x27;Enter arrival time of %s: &#x27; % name)
+        burst = inp.integer(&#x27;Enter burst time of %s: &#x27; % name)
         processes.append([name, arrival, burst])
-
-    processes.sort(key=lambda x: x[1])     # x[1] هو الـ arrival
-
-    execution_log = {}
-    completed = []
-    current_time = 0
-
-    while len(completed) &lt; n:
-        # كل العمليات اللي وصلت ولسه ما خلصتش
-        ready = [p for p in processes if p[1] &lt;= current_time and p[0] not in completed]
-
-        if ready:
-            # أقصر burst، ولو فيه تعادل min بترجع الأول في الليستة
-            # والليستة مرتبة بالـ arrival، يعني اللي وصل الأول بيكسب التعادل
-            current_process = min(ready, key=lambda x: x[2])
-            name, arrival, burst = current_process
-
-            start = max(current_time, arrival)
-            end = start + burst
-
-            execution_log[name] = {
-                &quot;arrival&quot;: arrival,
-                &quot;burst&quot;: burst,
-                &quot;start&quot;: start,
-                &quot;exit&quot;: end,
-                &quot;TAT&quot;: end - arrival,
-                &quot;WT&quot;: end - arrival - burst,
-            }
-
-            current_time = end
-            completed.append(name)
-        else:
-            current_time += 1      # CPU idle
-
-    rows = []
-    for name in sorted(execution_log.keys(), key=lambda x: int(x[1:])):
-        p = execution_log[name]
-        rows.append([name, p[&quot;arrival&quot;], p[&quot;burst&quot;], p[&quot;start&quot;], p[&quot;exit&quot;], p[&quot;TAT&quot;], p[&quot;WT&quot;]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
-    print_gantt([(name, execution_log[name][&quot;start&quot;], execution_log[name][&quot;exit&quot;]) for name in sorted(execution_log.keys(), key=lambda x: int(x[1:]))])
-    print_averages([execution_log[k][&quot;TAT&quot;] for k in sorted(execution_log, key=lambda x: int(x[1:]))],
-                   [execution_log[k][&quot;WT&quot;] for k in sorted(execution_log, key=lambda x: int(x[1:]))])</code></pre></div>
-<div class="card"><div class="head"><h2>SRTF</h2><button class="copy" type="button">Copy</button></div><pre><code>def srtf(inp):
-    print(&quot;SHORTEST REMAINING TIME FIRST (SJF Preemptive) SCHEDULING&quot;)
-    n = inp.integer(&quot;Enter number of processes: &quot;)
-    process_data = []
-
-    for i in range(n):
-        pid = &quot;P&quot; + str(i + 1)
-        arrival = inp.integer(&quot;Enter arrival time of %s: &quot; % pid)
-        burst = inp.integer(&quot;Enter burst time of %s: &quot; % pid)
-        process_data.append([pid, arrival, burst, burst])   # [PID, arrival, burst, remaining]
-
-    process_data.sort(key=lambda x: x[1])
-
-    time = 0
-    completed = 0
-    execution_order = []
-    exit_times = {}
-    start_times = {}
-    turnaround_time = {}
-    waiting_time = {}
-
-    while completed &lt; n:
-        ready_queue = [p for p in process_data if p[1] &lt;= time and p[3] &gt; 0]
-
-        if ready_queue:
-            # أقل remaining، والـ sort مستقر فالتعادل بيروح لللي وصل الأول
-            ready_queue.sort(key=lambda x: x[3])
-            current = ready_queue[0]
-            pid = current[0]
-
-            if pid not in start_times:
-                start_times[pid] = time      # أول مرة بس
-
-            current[3] -= 1                  # بنشغل وحدة وقت واحدة
-            execution_order.append(pid)
-            time += 1
-
-            if current[3] == 0:
-                exit_times[pid] = time
-                completed += 1
-        else:
-            execution_order.append(&quot;IDLE&quot;)
-            time += 1
-
-    for p in process_data:
-        pid = p[0]
-        TAT = exit_times[pid] - p[1]
-        WT = TAT - p[2]
-        turnaround_time[pid] = TAT
-        waiting_time[pid] = WT
-
-    rows = []
-    for p in sorted(process_data, key=lambda x: int(x[0][1:])):
-        pid = p[0]
-        rows.append([pid, p[1], p[2], start_times[pid], exit_times[pid], turnaround_time[pid], waiting_time[pid]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
-    print_gantt(segments_from_order(execution_order))
-    ordered = sorted(process_data, key=lambda x: int(x[0][1:]))
-    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
-<div class="card"><div class="head"><h2>Priority (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def priority_non_preemptive(inp):
-    print(&quot;PRIORITY SCHEDULING (NON-PREEMPTIVE)&quot;)
-    n = inp.integer(&quot;Enter number of processes: &quot;)
-    processes = []
-
-    for i in range(n):
-        name = &quot;P&quot; + str(i + 1)
-        arrival = inp.integer(&quot;Enter arrival time of %s: &quot; % name)
-        burst = inp.integer(&quot;Enter burst time of %s: &quot; % name)
-        priority = inp.integer(&quot;Enter priority of %s (lower number = higher priority): &quot; % name)
-        processes.append([name, arrival, burst, priority])
-
     processes.sort(key=lambda x: x[1])
-
     execution_log = {}
     completed = []
     current_time = 0
-
     while len(completed) &lt; n:
         ready = [p for p in processes if p[1] &lt;= current_time and p[0] not in completed]
-
         if ready:
-            # أعلى أولوية = أصغر رقم، والتعادل بيكسبه اللي وصل الأول
-            current_process = min(ready, key=lambda x: x[3])
-            name, arrival, burst, priority = current_process
-
+            current_process = min(ready, key=lambda x: x[2])
+            (name, arrival, burst) = current_process
             start = max(current_time, arrival)
             end = start + burst
-
-            execution_log[name] = {
-                &quot;arrival&quot;: arrival,
-                &quot;burst&quot;: burst,
-                &quot;priority&quot;: priority,
-                &quot;start&quot;: start,
-                &quot;exit&quot;: end,
-                &quot;TAT&quot;: end - arrival,
-                &quot;WT&quot;: end - arrival - burst,
-            }
-
+            execution_log[name] = {&#x27;arrival&#x27;: arrival, &#x27;burst&#x27;: burst, &#x27;start&#x27;: start, &#x27;exit&#x27;: end, &#x27;TAT&#x27;: end - arrival, &#x27;WT&#x27;: end - arrival - burst}
             current_time = end
             completed.append(name)
         else:
             current_time += 1
-
-    ordered = sorted(execution_log.keys(), key=lambda x: int(x[1:]))
     rows = []
-    for name in ordered:
+    for name in sorted(execution_log.keys(), key=lambda x: int(x[1:])):
         p = execution_log[name]
-        rows.append([name, p[&quot;arrival&quot;], p[&quot;burst&quot;], p[&quot;priority&quot;], p[&quot;start&quot;], p[&quot;exit&quot;], p[&quot;TAT&quot;], p[&quot;WT&quot;]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Priority&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
-    print_gantt([(name, execution_log[name][&quot;start&quot;], execution_log[name][&quot;exit&quot;]) for name in ordered])
-    print_averages([execution_log[k][&quot;TAT&quot;] for k in ordered], [execution_log[k][&quot;WT&quot;] for k in ordered])</code></pre></div>
-<div class="card"><div class="head"><h2>Priority (preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>def priority_preemptive(inp):
-    print(&quot;PRIORITY SCHEDULING (PREEMPTIVE)&quot;)
-    n = inp.integer(&quot;Enter number of processes: &quot;)
+        rows.append([name, p[&#x27;arrival&#x27;], p[&#x27;burst&#x27;], p[&#x27;start&#x27;], p[&#x27;exit&#x27;], p[&#x27;TAT&#x27;], p[&#x27;WT&#x27;]])
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
+    print_gantt([(name, execution_log[name][&#x27;start&#x27;], execution_log[name][&#x27;exit&#x27;]) for name in sorted(execution_log.keys(), key=lambda x: int(x[1:]))])
+    print_averages([execution_log[k][&#x27;TAT&#x27;] for k in sorted(execution_log, key=lambda x: int(x[1:]))], [execution_log[k][&#x27;WT&#x27;] for k in sorted(execution_log, key=lambda x: int(x[1:]))])
+
+EXAMPLE_TOKENS = [5, 1, 7, 3, 3, 6, 2, 7, 10, 9, 8]
+
+sjf_non_preemptive(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
+<div class="card"><div class="head"><h2>SRTF</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def srtf(inp):
+    print(&#x27;SHORTEST REMAINING TIME FIRST (SJF Preemptive) SCHEDULING&#x27;)
+    n = inp.integer(&#x27;Enter number of processes: &#x27;)
     process_data = []
-
     for i in range(n):
-        pid = &quot;P&quot; + str(i + 1)
-        arrival = inp.integer(&quot;Enter arrival time of %s: &quot; % pid)
-        burst = inp.integer(&quot;Enter burst time of %s: &quot; % pid)
-        priority = inp.integer(&quot;Enter priority of %s (lower number = higher priority): &quot; % pid)
-        process_data.append([pid, arrival, burst, priority, burst])   # + remaining
-
+        pid = &#x27;P&#x27; + str(i + 1)
+        arrival = inp.integer(&#x27;Enter arrival time of %s: &#x27; % pid)
+        burst = inp.integer(&#x27;Enter burst time of %s: &#x27; % pid)
+        process_data.append([pid, arrival, burst, burst])
     process_data.sort(key=lambda x: x[1])
-
     time = 0
     completed = 0
     execution_order = []
@@ -249,58 +266,296 @@
     start_times = {}
     turnaround_time = {}
     waiting_time = {}
-
     while completed &lt; n:
-        ready_queue = [p for p in process_data if p[1] &lt;= time and p[4] &gt; 0]
-
+        ready_queue = [p for p in process_data if p[1] &lt;= time and p[3] &gt; 0]
         if ready_queue:
-            ready_queue.sort(key=lambda x: x[3])     # x[3] هو الـ priority
+            ready_queue.sort(key=lambda x: x[3])
             current = ready_queue[0]
             pid = current[0]
-
             if pid not in start_times:
                 start_times[pid] = time
-
-            current[4] -= 1
+            current[3] -= 1
             execution_order.append(pid)
             time += 1
-
-            if current[4] == 0:
+            if current[3] == 0:
                 exit_times[pid] = time
                 completed += 1
         else:
-            execution_order.append(&quot;IDLE&quot;)
+            execution_order.append(&#x27;IDLE&#x27;)
             time += 1
-
     for p in process_data:
         pid = p[0]
         TAT = exit_times[pid] - p[1]
         WT = TAT - p[2]
         turnaround_time[pid] = TAT
         waiting_time[pid] = WT
+    rows = []
+    for p in sorted(process_data, key=lambda x: int(x[0][1:])):
+        pid = p[0]
+        rows.append([pid, p[1], p[2], start_times[pid], exit_times[pid], turnaround_time[pid], waiting_time[pid]])
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
+    print_gantt(segments_from_order(execution_order))
+    ordered = sorted(process_data, key=lambda x: int(x[0][1:]))
+    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])
 
+EXAMPLE_TOKENS = [6, 0, 8, 1, 4, 2, 2, 3, 1, 4, 3, 5, 2]
+
+srtf(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
+<div class="card"><div class="head"><h2>Priority (non-preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def priority_non_preemptive(inp):
+    print(&#x27;PRIORITY SCHEDULING (NON-PREEMPTIVE)&#x27;)
+    n = inp.integer(&#x27;Enter number of processes: &#x27;)
+    processes = []
+    for i in range(n):
+        name = &#x27;P&#x27; + str(i + 1)
+        arrival = inp.integer(&#x27;Enter arrival time of %s: &#x27; % name)
+        burst = inp.integer(&#x27;Enter burst time of %s: &#x27; % name)
+        priority = inp.integer(&#x27;Enter priority of %s (lower number = higher priority): &#x27; % name)
+        processes.append([name, arrival, burst, priority])
+    processes.sort(key=lambda x: x[1])
+    execution_log = {}
+    completed = []
+    current_time = 0
+    while len(completed) &lt; n:
+        ready = [p for p in processes if p[1] &lt;= current_time and p[0] not in completed]
+        if ready:
+            current_process = min(ready, key=lambda x: x[3])
+            (name, arrival, burst, priority) = current_process
+            start = max(current_time, arrival)
+            end = start + burst
+            execution_log[name] = {&#x27;arrival&#x27;: arrival, &#x27;burst&#x27;: burst, &#x27;priority&#x27;: priority, &#x27;start&#x27;: start, &#x27;exit&#x27;: end, &#x27;TAT&#x27;: end - arrival, &#x27;WT&#x27;: end - arrival - burst}
+            current_time = end
+            completed.append(name)
+        else:
+            current_time += 1
+    ordered = sorted(execution_log.keys(), key=lambda x: int(x[1:]))
+    rows = []
+    for name in ordered:
+        p = execution_log[name]
+        rows.append([name, p[&#x27;arrival&#x27;], p[&#x27;burst&#x27;], p[&#x27;priority&#x27;], p[&#x27;start&#x27;], p[&#x27;exit&#x27;], p[&#x27;TAT&#x27;], p[&#x27;WT&#x27;]])
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Priority&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
+    print_gantt([(name, execution_log[name][&#x27;start&#x27;], execution_log[name][&#x27;exit&#x27;]) for name in ordered])
+    print_averages([execution_log[k][&#x27;TAT&#x27;] for k in ordered], [execution_log[k][&#x27;WT&#x27;] for k in ordered])
+
+EXAMPLE_TOKENS = [7, 0, 3, 2, 2, 5, 6, 1, 4, 3, 4, 2, 5, 6, 9, 7, 5, 4, 4, 7, 10, 10]
+
+priority_non_preemptive(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
+<div class="card"><div class="head"><h2>Priority (preemptive)</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def priority_preemptive(inp):
+    print(&#x27;PRIORITY SCHEDULING (PREEMPTIVE)&#x27;)
+    n = inp.integer(&#x27;Enter number of processes: &#x27;)
+    process_data = []
+    for i in range(n):
+        pid = &#x27;P&#x27; + str(i + 1)
+        arrival = inp.integer(&#x27;Enter arrival time of %s: &#x27; % pid)
+        burst = inp.integer(&#x27;Enter burst time of %s: &#x27; % pid)
+        priority = inp.integer(&#x27;Enter priority of %s (lower number = higher priority): &#x27; % pid)
+        process_data.append([pid, arrival, burst, priority, burst])
+    process_data.sort(key=lambda x: x[1])
+    time = 0
+    completed = 0
+    execution_order = []
+    exit_times = {}
+    start_times = {}
+    turnaround_time = {}
+    waiting_time = {}
+    while completed &lt; n:
+        ready_queue = [p for p in process_data if p[1] &lt;= time and p[4] &gt; 0]
+        if ready_queue:
+            ready_queue.sort(key=lambda x: x[3])
+            current = ready_queue[0]
+            pid = current[0]
+            if pid not in start_times:
+                start_times[pid] = time
+            current[4] -= 1
+            execution_order.append(pid)
+            time += 1
+            if current[4] == 0:
+                exit_times[pid] = time
+                completed += 1
+        else:
+            execution_order.append(&#x27;IDLE&#x27;)
+            time += 1
+    for p in process_data:
+        pid = p[0]
+        TAT = exit_times[pid] - p[1]
+        WT = TAT - p[2]
+        turnaround_time[pid] = TAT
+        waiting_time[pid] = WT
     ordered = sorted(process_data, key=lambda x: int(x[0][1:]))
     rows = []
     for p in ordered:
         pid = p[0]
         rows.append([pid, p[1], p[2], p[3], start_times[pid], exit_times[pid], turnaround_time[pid], waiting_time[pid]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Priority&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Priority&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
     print_gantt(segments_from_order(execution_order))
-    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
-<div class="card"><div class="head"><h2>Round Robin</h2><button class="copy" type="button">Copy</button></div><pre><code>def round_robin(inp):
-    print(&quot;ROUND ROBIN SCHEDULING&quot;)
-    n = inp.integer(&quot;Enter number of processes: &quot;)
-    quantum = inp.integer(&quot;Enter time quantum: &quot;)
+    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])
 
+EXAMPLE_TOKENS = [7, 0, 1, 2, 1, 7, 6, 2, 3, 3, 3, 6, 5, 4, 5, 4, 5, 15, 10, 15, 8, 9]
+
+priority_preemptive(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
+<div class="card"><div class="head"><h2>Round Robin</h2><button class="copy" type="button">Copy</button></div><pre><code>class InputReader:
+
+    def __init__(self, tokens=None):
+        self.tokens = tokens
+        self.index = 0
+
+    def integer(self, prompt):
+        if self.tokens is None:
+            return int(input(prompt))
+        value = int(self.tokens[self.index])
+        self.index += 1
+        return value
+
+def print_table(columns, rows):
+    widths = [len(c) for c in columns]
+    for row in rows:
+        for (i, cell) in enumerate(row):
+            widths[i] = max(widths[i], len(str(cell)))
+    line = &#x27; | &#x27;.join((columns[i].ljust(widths[i]) for i in range(len(columns))))
+    print(&#x27;\n&#x27; + line)
+    print(&#x27;-&#x27; * len(line))
+    for row in rows:
+        print(&#x27; | &#x27;.join((str(row[i]).ljust(widths[i]) for i in range(len(columns)))))
+
+def print_averages(tat_list, wt_list, label_tat=&#x27;Average TAT&#x27;, label_wt=&#x27;Average WT&#x27;):
+    n = len(tat_list)
+    sum_tat = sum(tat_list)
+    sum_wt = sum(wt_list)
+    plus_tat = &#x27; + &#x27;.join((str(v) for v in tat_list))
+    plus_wt = &#x27; + &#x27;.join((str(v) for v in wt_list))
+    print(&#x27;\n%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_tat, plus_tat, n, sum_tat, n, sum_tat / n))
+    print(&#x27;%s = ( %s ) / %d = %d / %d = %.2f&#x27; % (label_wt, plus_wt, n, sum_wt, n, sum_wt / n))
+    print(&#x27;Check: sum TAT - sum WT = %d  (must equal the sum of the bursts)&#x27; % (sum_tat - sum_wt))
+
+def print_gantt(segments):
+    if not segments:
+        return
+    ordered = sorted(segments, key=lambda s: s[1])
+    cells = &#x27; | &#x27;.join((&#x27;%s %d-%d&#x27; % (pid, start, end) for (pid, start, end) in ordered))
+    print(&#x27;Gantt: &#x27; + cells)
+
+def segments_from_order(execution_order):
+    segments = []
+    for (i, pid) in enumerate(execution_order):
+        if segments and segments[-1][0] == pid:
+            segments[-1][2] = i + 1
+        else:
+            segments.append([pid, i, i + 1])
+    return [(pid, start, end) for (pid, start, end) in segments]
+
+def round_robin(inp):
+    print(&#x27;ROUND ROBIN SCHEDULING&#x27;)
+    n = inp.integer(&#x27;Enter number of processes: &#x27;)
+    quantum = inp.integer(&#x27;Enter time quantum: &#x27;)
     processes = []
     for i in range(n):
-        pid = &quot;P&quot; + str(i + 1)
-        arrival = inp.integer(&quot;Enter arrival time of %s: &quot; % pid)
-        burst = inp.integer(&quot;Enter burst time of %s: &quot; % pid)
-        processes.append([pid, arrival, burst, burst])    # [PID, arrival, burst, remaining]
-
+        pid = &#x27;P&#x27; + str(i + 1)
+        arrival = inp.integer(&#x27;Enter arrival time of %s: &#x27; % pid)
+        burst = inp.integer(&#x27;Enter burst time of %s: &#x27; % pid)
+        processes.append([pid, arrival, burst, burst])
     processes.sort(key=lambda x: x[1])
-
     time = 0
     queue = []
     completed = 0
@@ -310,14 +565,10 @@
     turnaround_time = {}
     execution_order = []
     visited = [False] * n
-
-    # أول عملية تبدأ من وقت وصولها، مش من صفر
     time = processes[0][1]
     queue.append(0)
     visited[0] = True
-
     while completed &lt; n:
-        # لو الطابور فاضي: ننط لوقت وصول أول عملية لسه ما دخلتش
         if not queue:
             for i in range(n):
                 if not visited[i]:
@@ -325,46 +576,43 @@
                     queue.append(i)
                     visited[i] = True
                     break
-
         idx = queue.pop(0)
-        pid, arrival, burst, remaining = processes[idx]
-
+        (pid, arrival, burst, remaining) = processes[idx]
         if pid not in start_times:
-            start_times[pid] = time        # أول مرة بس
-
-        exec_time = min(quantum, remaining)     # مش بناخد أكتر من الـ remaining
+            start_times[pid] = time
+        exec_time = min(quantum, remaining)
         remaining -= exec_time
         processes[idx][3] = remaining
         time += exec_time
         execution_order += [pid] * exec_time
-
-        # العمليات اللي وصلت خلال الوقت ده بتدخل الطابور
         for i in range(n):
             if not visited[i] and processes[i][1] &lt;= time:
                 queue.append(i)
                 visited[i] = True
-
         if processes[idx][3] &gt; 0:
-            queue.append(idx)          # لسه فاضل لها، بترجع آخر الطابور
+            queue.append(idx)
         else:
             exit_times[pid] = time
             completed += 1
-
     for i in range(n):
-        pid, arrival, burst, _ = processes[i]
+        (pid, arrival, burst, _) = processes[i]
         tat = exit_times[pid] - arrival
         wt = tat - burst
         turnaround_time[pid] = tat
         waiting_time[pid] = wt
-
     ordered = sorted(processes, key=lambda x: int(x[0][1:]))
     rows = []
     for p in ordered:
         pid = p[0]
         rows.append([pid, p[1], p[2], start_times[pid], exit_times[pid], turnaround_time[pid], waiting_time[pid]])
-    print_table([&quot;Process&quot;, &quot;Arrival&quot;, &quot;Burst&quot;, &quot;Start&quot;, &quot;Exit&quot;, &quot;TAT&quot;, &quot;WT&quot;], rows)
+    print_table([&#x27;Process&#x27;, &#x27;Arrival&#x27;, &#x27;Burst&#x27;, &#x27;Start&#x27;, &#x27;Exit&#x27;, &#x27;TAT&#x27;, &#x27;WT&#x27;], rows)
     print_gantt(segments_from_order(execution_order))
-    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])</code></pre></div>
+    print_averages([turnaround_time[p[0]] for p in ordered], [waiting_time[p[0]] for p in ordered])
+
+EXAMPLE_TOKENS = [5, 5, 0, 12, 0, 8, 0, 4, 0, 10, 0, 5]
+
+round_robin(InputReader(EXAMPLE_TOKENS))
+</code></pre></div>
 <script>
 document.querySelectorAll(".copy").forEach(function(btn){
   btn.addEventListener("click", function(){
